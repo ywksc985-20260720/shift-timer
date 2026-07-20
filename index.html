@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F7F6F3">
+<title>のこり時間</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="のこり時間">
+<style>
+  :root{
+    --bg:#F7F6F3;
+    --card:#FFFFFF;
+    --line:#E4E1D8;
+    --ink:#1C1B19;
+    --sub:#7A776D;
+    --teal:#2F6F5E;
+    --teal-soft:#E4EFEC;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;
+    padding:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  .wrap{
+    max-width:420px;
+    margin:0 auto;
+    padding:calc(env(safe-area-inset-top) + 28px) 20px calc(env(safe-area-inset-bottom) + 28px);
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:22px;
+  }
+  .eyebrow{
+    font-size:13px;
+    letter-spacing:.04em;
+    color:var(--sub);
+    margin:0;
+  }
+  .hero{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:32px 24px;
+    text-align:center;
+  }
+  .hero-label{
+    font-size:13px;
+    color:var(--sub);
+    margin:0 0 6px;
+  }
+  .hero-value{
+    font-variant-numeric:tabular-nums;
+    font-size:56px;
+    font-weight:600;
+    letter-spacing:-.01em;
+    color:var(--teal);
+    margin:0;
+    line-height:1.1;
+  }
+  .hero-sub{
+    font-size:13px;
+    color:var(--sub);
+    margin:10px 0 0;
+  }
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:18px 20px;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+  }
+  .row{
+    display:flex;
+    align-items:center;
+    gap:14px;
+  }
+  .row label{
+    width:76px;
+    font-size:14px;
+    color:var(--sub);
+    flex-shrink:0;
+  }
+  input[type="time"]{
+    flex:1;
+    font-size:18px;
+    padding:10px 12px;
+    border:1px solid var(--line);
+    border-radius:10px;
+    background:var(--bg);
+    color:var(--ink);
+    font-variant-numeric:tabular-nums;
+  }
+  input[type="range"]{
+    flex:1;
+    accent-color:var(--teal);
+  }
+  .hours-out{
+    font-size:15px;
+    font-weight:600;
+    min-width:44px;
+    text-align:right;
+    font-variant-numeric:tabular-nums;
+  }
+  .end-time{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    padding-top:2px;
+  }
+  .end-time span:first-child{
+    font-size:13px;
+    color:var(--sub);
+  }
+  .end-time span:last-child{
+    font-size:20px;
+    font-weight:600;
+    font-variant-numeric:tabular-nums;
+  }
+  .install-hint{
+    font-size:12px;
+    color:var(--sub);
+    text-align:center;
+    line-height:1.6;
+    margin:0;
+  }
+  .badge{
+    display:inline-block;
+    background:var(--teal-soft);
+    color:var(--teal);
+    font-size:11px;
+    padding:3px 10px;
+    border-radius:999px;
+    margin-bottom:2px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <p class="eyebrow"><span class="badge" id="statusBadge">勤務中</span></p>
+
+  <div class="hero">
+    <p class="hero-label">のこり時間</p>
+    <p class="hero-value" id="remainOut">--:--</p>
+    <p class="hero-sub" id="endTimeSub">退勤予定 --:--</p>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <label for="startTime">出勤時刻</label>
+      <input type="time" id="startTime">
+    </div>
+    <div class="row">
+      <label for="workHours">実働時間</label>
+      <input type="range" id="workHours" min="1" max="10" step="0.5" value="7.5">
+      <span class="hours-out" id="workHoursOut">7.5h</span>
+    </div>
+  </div>
+
+  <p class="install-hint">ホーム画面に追加すると、アプリのように起動できます。<br>共有ボタン →「ホーム画面に追加」</p>
+
+</div>
+
+<script>
+const startInput = document.getElementById('startTime');
+const workHours = document.getElementById('workHours');
+const workHoursOut = document.getElementById('workHoursOut');
+const remainOut = document.getElementById('remainOut');
+const endTimeSub = document.getElementById('endTimeSub');
+const statusBadge = document.getElementById('statusBadge');
+
+const STORAGE_KEY = 'shift-timer-settings';
+
+function loadSettings(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  return null;
+}
+
+function saveSettings(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      startTime: startInput.value,
+      workHours: workHours.value
+    }));
+  }catch(e){}
+}
+
+function nowHHMM(){
+  const d = new Date();
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+
+const saved = loadSettings();
+startInput.value = (saved && saved.startTime) ? saved.startTime : nowHHMM();
+workHours.value = (saved && saved.workHours) ? saved.workHours : '7.5';
+
+function fmt(totalMinutes){
+  const h = Math.floor(totalMinutes / 60);
+  const m = Math.round(totalMinutes % 60);
+  return String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0');
+}
+
+function update(){
+  const [sh, sm] = startInput.value.split(':').map(Number);
+  const hours = parseFloat(workHours.value);
+  workHoursOut.textContent = hours + 'h';
+
+  if(Number.isNaN(sh) || Number.isNaN(sm)){
+    return;
+  }
+
+  const start = new Date();
+  start.setHours(sh, sm, 0, 0);
+
+  const end = new Date(start.getTime() + hours * 3600000);
+  const endLabel = String(end.getHours()).padStart(2,'0') + ':' + String(end.getMinutes()).padStart(2,'0');
+  endTimeSub.textContent = '退勤予定 ' + endLabel;
+
+  const now = new Date();
+  let diffMin = (end - now) / 60000;
+
+  if(diffMin <= 0){
+    remainOut.textContent = '00:00';
+    statusBadge.textContent = '勤務終了';
+  } else {
+    remainOut.textContent = fmt(diffMin);
+    statusBadge.textContent = '勤務中';
+  }
+
+  saveSettings();
+}
+
+startInput.addEventListener('input', update);
+workHours.addEventListener('input', update);
+update();
+setInterval(update, 15000);
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
